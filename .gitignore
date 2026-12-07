@@ -10,3 +10,4 @@ wheels/
 # raw downloads stay local, except guidance pages saved from a browser
 raw/*
 !raw/html/
+!raw/pages/

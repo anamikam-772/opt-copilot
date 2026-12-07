@@ -39,6 +39,52 @@ def test_tracker_paths():
                       "(f)(2)(i)(A)(1)", "(f)(2)(i)(A)(2)", "(f)(2)(i)(B)", "(f)(2)(ii)", "(f)(3)", "(g)"]
 
 
+# Paragraph markers of 8 CFR 214.2(f), in order, as of the 2026-12-04 eCFR version.
+# One token per paragraph; commas join markers in the same paragraph; "~" = after an
+# em dash; "-" = no marker. Markers only, no regulation text.
+REAL_214_2_F = (
+    "f - 1,~i A B C D ii A B C iii 2 3 4 i ii 5,~i A B C D E ii B C D E iii iv v vi vii 1 2 3 B C D "
+    "viii 6,~i A B C 1 2 D E F G H ii iii A B C D E iv 7,~i A B C 1 2 i ii iii ii iii,~A B iv v vi "
+    "vii viii 8,~i A B 1 2 3 C D E F G H ii iii iv 9,~i ii,~A B C D 1 2 3 4 E F,~1 2 iii 10 i ii,~A "
+    "1 2 3 B C 1 2 i ii iii 3 4 5 6 7 ii iii iv 8 9 ii iii 10 i ii iii 11 D E 11,~i A B,~1 2 C D ii A "
+    "B C iii A B C 12,~i ii A B 13 ii 14 15 i ii,~A,~1 2 B C 16,~i A B C D E F 1 2 ii 17 18,~i A B ii "
+    "iii iv 19 20"
+)
+
+
+def test_tracker_on_real_214_2_f_sequence():
+    t = ParagraphTracker()
+    labels = []
+    for para in REAL_214_2_F.split():
+        if para != "-":
+            for m in para.split(","):
+                t.push(m.lstrip("~"))
+        labels.append(t.label())
+    assert all(lbl.startswith("(f)") for lbl in labels), [lbl for lbl in labels if not lbl.startswith("(f)")]
+    for must in ["(f)(5)(vii)(B)", "(f)(10)(ii)(C)(7)(ii)", "(f)(10)(ii)(C)(11)", "(f)(10)(ii)(D)",
+                 "(f)(10)(ii)(E)", "(f)(11)(i)(B)(2)", "(f)(11)(iii)(C)", "(f)(12)(ii)(B)",
+                 "(f)(15)(ii)(A)(2)", "(f)(18)(ii)", "(f)(20)"]:
+        assert must in labels, must
+    assert labels[-1] == "(f)(20)"
+
+
+def test_markers_after_heading_with_parentheses():
+    from opt_copilot.ingest.chunk import _markers
+    text = "(7) Training Plan for STEM OPT Students, Form I-983 (or successor form)—(i) The student must"
+    assert _markers(text) == ["7", "i"]
+    assert _markers("(11) OPT application—(i) Student application—(A) Applications for") == ["11", "i", "A"]
+
+
+def test_blocked_page_is_rejected():
+    import pytest
+
+    from opt_copilot.ingest.fetch import BlockedPage, check_not_blocked
+    wall = "Federal Register :: Request Access. Due to aggressive automated scraping of FederalRegister.gov"
+    with pytest.raises(BlockedPage):
+        check_not_blocked(wall, "https://example.test")
+    assert check_not_blocked("[[Page 1]] real text", "u") == "[[Page 1]] real text"
+
+
 def test_tracker_letter_i_after_h():
     t = ParagraphTracker()
     for m in ["h", "i"]:

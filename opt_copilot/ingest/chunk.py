@@ -91,29 +91,42 @@ class ParagraphTracker:
     def __init__(self):
         self.path: list[tuple[str, int]] = []   # (marker, value) per level
 
-    def push(self, marker: str) -> None:
+    def push(self, marker: str) -> bool:
+        """Place a marker; returns False if it could not be placed (path unchanged)."""
         depth = len(self.path)
-        # first child one level down
+        # 0. the first top-level paragraph of the section (e.g. starting the walk at "(a)" or "(e)")
+        if depth == 0:
+            v = _value_at_level(marker, 0)
+            if v is not None:
+                self.path = [(marker, v)]
+                return True
+            return False
+        # 1. first child one level down
         if depth <= 5 and _value_at_level(marker, depth) == 1:
             self.path.append((marker, 1))
-            return
-        # sibling at some existing level, deepest first
+            return True
+        # 2. next sibling at some existing level, deepest first
         for level in range(depth - 1, -1, -1):
             v = _value_at_level(marker, level)
             if v is not None and v == self.path[level][1] + 1:
                 self.path = self.path[:level] + [(marker, v)]
-                return
-        # fallback: treat as top-level paragraph
-        v = _value_at_level(marker, 0)
-        if v is not None:
-            self.path = [(marker, v)]
+                return True
+        # 3. second child one level down: the first child was inline in its parent's
+        #    text (e.g. "(7) Training Plan ... (i) ..." in one paragraph)
+        if depth <= 5 and _value_at_level(marker, depth) == 2:
+            self.path.append((marker, 2))
+            return True
+        # 4. can't place it: keep the current path rather than jumping to the top level,
+        #    which would drop everything after it from the kept paragraphs
+        return False
 
     def label(self) -> str:
         return "".join(f"({m})" for m, _ in self.path)
 
 
 _LEADING_MARKERS = re.compile(r"^\s*((?:\(\s*[A-Za-z0-9]{1,4}\s*\))+)")
-_DASH_MARKER = re.compile(r"^[^()]{0,200}?[—-]\s*\(\s*([A-Za-z0-9]{1,4})\s*\)")
+# heading then an em dash then a child marker; headings can contain parentheses
+_DASH_MARKER = re.compile(r"^.{0,300}?(?:—|--)\s*\(\s*([A-Za-z0-9]{1,4})\s*\)", re.S)
 
 
 def _markers(text: str) -> list[str]:
@@ -243,6 +256,43 @@ def chunk_federal_register(raw_text: str, meta: dict, *, doc_id: str, authority:
             effective=meta.get("effective_on"),
             extra={"fr_type": meta.get("type"), "document_number": meta.get("document_number"),
                    "comments_close_on": meta.get("comments_close_on")}))
+    return chunks
+
+
+# ---------------------------------------------------------------------------
+# Pages captured from a browser as markdown (sites that block scripts)
+# ---------------------------------------------------------------------------
+
+def chunk_markdown(md: str, *, doc_id: str, url: str, authority: str) -> list[Chunk]:
+    """`---` front matter (source/title/captured), then `## Heading` sections."""
+    meta: dict[str, str] = {}
+    body = md
+    if md.startswith("---"):
+        _, front, body = md.split("---", 2)
+        for line in front.strip().splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                meta[k.strip()] = v.strip()
+    title = meta.get("title", doc_id)
+    url = meta.get("source", url)
+    sections: list[tuple[str, list[str]]] = [(title, [])]
+    for line in body.splitlines():
+        if line.startswith("## "):
+            sections.append((line[3:].strip(), []))
+        elif line.strip():
+            sections[-1][1].append(line.strip())
+
+    chunks: list[Chunk] = []
+    for heading, parts in sections:
+        words = " ".join(parts).split()
+        if not words:
+            continue
+        for _, win in _window(words):
+            chunks.append(Chunk(
+                id=f"{doc_id}#{len(chunks)}", doc_id=doc_id, doc_title=title, url=url,
+                authority=authority, status="guidance", section=heading,
+                text=f"{title} - {heading}\n" + " ".join(win),
+                extra={"captured": meta.get("captured")}))
     return chunks
 
 

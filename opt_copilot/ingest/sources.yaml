@@ -16,16 +16,20 @@
   section: "214.2"
   keep_paragraphs: ["f"]          # (f) = F-1 students
   authority: regulation
+  # the build fails if any of these paragraphs is missing
+  expect_sections: ["(f)(5)", "(f)(10)(ii)(C)", "(f)(10)(ii)(E)", "(f)(11)", "(f)(12)", "(f)(20)"]
 
 - id: fr-2026-14439
   kind: federal_register
   document_number: "2026-14439"   # Fixed admission period replacing duration of status (final, Jul 17 2026)
   authority: federal_register
+  min_chunks: 20
 
 - id: fr-2026-20660
   kind: federal_register
   document_number: "2026-20660"   # Optional Practical Training Fees (proposed, Oct 8 2026)
   authority: federal_register
+  min_chunks: 20
 
 - id: sevp-stem-opt-reporting
   kind: html
@@ -45,20 +49,25 @@
   file: raw/html/uscis-i765.html
   authority: agency_guidance
 
+# Columbia ISSO returns 403 to scripts, so these were captured from a browser
+# (kind: page). Re-capture them if ISSO updates the pages.
 - id: columbia-isso-opt-after-program
-  kind: html
-  url: https://isso.columbia.edu/node/1727
-  file: raw/html/columbia-isso-opt-after-program.html
+  kind: page
+  url: https://isso.columbia.edu/content/f-1-opt-optional-practical-training-after-your-degree-program
+  file: raw/pages/columbia-isso-opt-after-program.md
   authority: school_guidance
+  expect_sections: ["You are allowed a total of 90 days without employment on OPT", "Expiration of Your EAD"]
 
 - id: columbia-isso-stem-opt
-  kind: html
-  url: https://isso.columbia.edu/node/1730
-  file: raw/html/columbia-isso-stem-opt.html
+  kind: page
+  url: https://isso.columbia.edu/content/f-1-stem-opt-extension
+  file: raw/pages/columbia-isso-stem-opt.md
   authority: school_guidance
+  expect_sections: ["You have a limited number of days without employment"]
 
 - id: columbia-isso-opt-reporting
-  kind: html
+  kind: page
   url: https://isso.columbia.edu/content/opt-reporting
-  file: raw/html/columbia-isso-opt-reporting.html
+  file: raw/pages/columbia-isso-opt-reporting.md
   authority: school_guidance
+  expect_sections: ["Reporting Requirements During Post-Completion OPT"]

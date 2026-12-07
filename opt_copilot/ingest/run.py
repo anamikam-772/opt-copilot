@@ -13,14 +13,34 @@ from pathlib import Path
 import yaml
 
 from . import fetch
-from .chunk import chunk_ecfr_xml, chunk_federal_register, chunk_html
+from .chunk import chunk_ecfr_xml, chunk_federal_register, chunk_html, chunk_markdown
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = Path(__file__).with_name("sources.yaml")
 OUT = ROOT / "data" / "corpus"
 
 
+class IncompleteSource(RuntimeError):
+    pass
+
+
+def check_expectations(src: dict, chunks: list) -> None:
+    """Fail a source that parsed but is missing what we rely on (e.g. a dropped paragraph)."""
+    if len(chunks) < src.get("min_chunks", 1):
+        raise IncompleteSource(f"only {len(chunks)} chunks, expected at least {src['min_chunks']}")
+    sections = [c.section for c in chunks]
+    missing = [s for s in src.get("expect_sections", []) if not any(s in sec for sec in sections)]
+    if missing:
+        raise IncompleteSource(f"missing sections: {', '.join(missing)}")
+
+
 def build_source(src: dict) -> tuple[list, dict]:
+    chunks, info = _build(src)
+    check_expectations(src, chunks)
+    return chunks, info
+
+
+def _build(src: dict) -> tuple[list, dict]:
     kind = src["kind"]
     if kind == "ecfr":
         xml, on = fetch.fetch_ecfr_section(src["title"], src["part"], src["section"])
@@ -33,6 +53,11 @@ def build_source(src: dict) -> tuple[list, dict]:
         chunks = chunk_federal_register(raw, meta, doc_id=src["id"], authority=src["authority"])
         return chunks, {k: meta.get(k) for k in ("title", "type", "publication_date", "effective_on",
                                                   "comments_close_on", "citation", "html_url")}
+    if kind == "page":
+        # captured from a browser because the site blocks scripts
+        md = (ROOT / src["file"]).read_text(encoding="utf-8")
+        chunks = chunk_markdown(md, doc_id=src["id"], url=src["url"], authority=src["authority"])
+        return chunks, {"via": "browser capture"}
     if kind == "html":
         html, via = fetch.fetch_html(src["url"], src.get("file"), ROOT)
         chunks = chunk_html(html, doc_id=src["id"], url=src["url"], authority=src["authority"])

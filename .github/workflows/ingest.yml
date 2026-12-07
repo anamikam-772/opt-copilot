@@ -12,6 +12,7 @@ on:
     paths:
       - "opt_copilot/ingest/**"
       - "raw/html/**"
+      - "raw/pages/**"
 
 permissions:
   contents: write

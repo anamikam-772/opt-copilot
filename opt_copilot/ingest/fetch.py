@@ -30,14 +30,34 @@ def fetch_ecfr_section(title: int, part: int, section: str, on: str | None = Non
     with _client() as c:
         r = c.get(f"{ECFR}/full/{on}/title-{title}.xml", params={"part": part, "section": section})
         r.raise_for_status()
-    return r.text, on
+    return check_not_blocked(r.text, str(r.url)), on
+
+
+class BlockedPage(RuntimeError):
+    """The site served an access-wall page instead of the document."""
+
+
+def check_not_blocked(text: str, url: str) -> str:
+    head = text[:3000].lower()
+    if "request access" in head and ("automated" in head or "scraping" in head):
+        raise BlockedPage(f"{url} returned an access-wall page, not the document")
+    return text
+
+
+def govinfo_fr_url(publication_date: str, document_number: str) -> str:
+    """GPO's official copy of a Federal Register document (plain text with [[Page N]] markers)."""
+    return f"https://www.govinfo.gov/content/pkg/FR-{publication_date}/html/{document_number}.htm"
 
 
 def fetch_fr_document(document_number: str) -> tuple[dict, str]:
+    # Metadata (type, effective date, citation) from the Federal Register API; full text
+    # from govinfo.gov, because federalregister.gov's raw-text pages refuse scripts.
     with _client() as c:
         meta = c.get(f"{FR}/documents/{document_number}.json",
                      params=[("fields[]", f) for f in FR_FIELDS]).raise_for_status().json()
-        raw = c.get(meta["raw_text_url"]).raise_for_status().text
+        url = govinfo_fr_url(meta["publication_date"], document_number)
+        raw = check_not_blocked(c.get(url).raise_for_status().text, url)
+    meta["text_url"] = url
     return meta, raw
 
 
@@ -58,4 +78,4 @@ def fetch_html(url: str, file: str | None, repo_root: Path) -> tuple[str, str]:
     with _client() as c:
         r = c.get(url)
         r.raise_for_status()
-        return r.text, "web"
+        return check_not_blocked(r.text, url), "web"
