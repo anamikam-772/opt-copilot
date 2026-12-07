@@ -1,0 +1,64 @@
+# Official sources the Q&A agent may cite. Nothing else goes in the corpus.
+#
+# authority: regulation | federal_register | agency_guidance | school_guidance
+# Federal Register documents get their status (final / proposed / effective date)
+# from the API itself, so it is never typed by hand.
+#
+# kind: ecfr             -> eCFR versioner API (XML)
+#       federal_register -> Federal Register API (metadata + raw text)
+#       html             -> any web page; if the site blocks scripts, save the page
+#                           from your browser to `file:` and the fetcher reads that instead.
+
+- id: ecfr-8cfr-214.2
+  kind: ecfr
+  title: 8
+  part: 214
+  section: "214.2"
+  keep_paragraphs: ["f"]          # (f) = F-1 students
+  authority: regulation
+
+- id: fr-2026-14439
+  kind: federal_register
+  document_number: "2026-14439"   # Fixed admission period replacing duration of status (final, Jul 17 2026)
+  authority: federal_register
+
+- id: fr-2026-20660
+  kind: federal_register
+  document_number: "2026-20660"   # Optional Practical Training Fees (proposed, Oct 8 2026)
+  authority: federal_register
+
+- id: sevp-stem-opt-reporting
+  kind: html
+  url: https://studyinthestates.dhs.gov/students-stem-opt-reporting-requirements
+  file: raw/html/sevp-stem-opt-reporting.html
+  authority: agency_guidance
+
+- id: uscis-opt-f1
+  kind: html
+  url: https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/optional-practical-training-opt-for-f-1-students
+  file: raw/html/uscis-opt-f1.html
+  authority: agency_guidance
+
+- id: uscis-i765
+  kind: html
+  url: https://www.uscis.gov/i-765
+  file: raw/html/uscis-i765.html
+  authority: agency_guidance
+
+- id: columbia-isso-opt-after-program
+  kind: html
+  url: https://isso.columbia.edu/node/1727
+  file: raw/html/columbia-isso-opt-after-program.html
+  authority: school_guidance
+
+- id: columbia-isso-stem-opt
+  kind: html
+  url: https://isso.columbia.edu/node/1730
+  file: raw/html/columbia-isso-stem-opt.html
+  authority: school_guidance
+
+- id: columbia-isso-opt-reporting
+  kind: html
+  url: https://isso.columbia.edu/content/opt-reporting
+  file: raw/html/columbia-isso-opt-reporting.html
+  authority: school_guidance

@@ -1,0 +1,50 @@
+# Builds data/corpus from the official sources on GitHub's runners (which can reach
+# ecfr.gov and federalregister.gov) and commits the result. Cloud Run's continuous
+# deployment then redeploys with the new corpus.
+#
+# Runs when the source list or ingestion code changes, or by hand from the Actions tab.
+name: Build corpus
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "opt_copilot/ingest/**"
+      - "raw/html/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Install
+        run: uv sync
+
+      - name: Build corpus
+        run: uv run python -m opt_copilot.ingest.run
+
+      - name: Show manifest
+        run: cat data/corpus/manifest.json
+
+      - name: Commit corpus
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/corpus
+          if git diff --cached --quiet; then
+            echo "Corpus unchanged."
+          else
+            git commit -m "Rebuild corpus from official sources"
+            git push
+          fi

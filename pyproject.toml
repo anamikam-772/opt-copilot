@@ -1,0 +1,30 @@
+[project]
+name = "opt-copilot"
+version = "0.1.0"
+description = "OPT Copilot: an agent that keeps F-1 students in status on post-completion and STEM OPT"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "httpx>=0.27",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.3",
+    "pyyaml>=6.0",
+    "rank-bm25>=0.2.2",
+    "numpy>=2.0",
+    "litellm>=1.50",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
