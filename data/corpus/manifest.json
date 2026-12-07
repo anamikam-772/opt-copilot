@@ -1,0 +1,63 @@
+{
+  "ecfr-8cfr-214.2": {
+    "version_date": "2026-12-04",
+    "chunks": 90,
+    "statuses": [
+      "in_effect"
+    ],
+    "built_at": "2026-12-07T23:34:44+00:00"
+  },
+  "fr-2026-14439": {
+    "title": "Establishing a Fixed Time Period of Admission and an Extension of Stay Procedure for Nonimmigrant Academic Students, Exchange Visitors, and Representatives of Foreign Information Media",
+    "type": "Rule",
+    "publication_date": "2026-07-17",
+    "effective_on": "2026-09-15",
+    "comments_close_on": null,
+    "citation": "91 FR 44976",
+    "html_url": "https://www.federalregister.gov/documents/2026/07/17/2026-14439/establishing-a-fixed-time-period-of-admission-and-an-extension-of-stay-procedure-for-nonimmigrant",
+    "chunks": 1,
+    "statuses": [
+      "in_effect"
+    ],
+    "built_at": "2026-12-07T23:34:44+00:00"
+  },
+  "fr-2026-20660": {
+    "title": "Optional Practical Training Fees",
+    "type": "Proposed Rule",
+    "publication_date": "2026-10-08",
+    "effective_on": null,
+    "comments_close_on": "2026-11-09",
+    "citation": "91 FR 64566",
+    "html_url": "https://www.federalregister.gov/documents/2026/10/08/2026-20660/optional-practical-training-fees",
+    "chunks": 1,
+    "statuses": [
+      "proposed"
+    ],
+    "built_at": "2026-12-07T23:34:45+00:00"
+  },
+  "sevp-stem-opt-reporting": {
+    "via": "web",
+    "chunks": 9,
+    "statuses": [
+      "guidance"
+    ],
+    "built_at": "2026-12-07T23:34:45+00:00"
+  },
+  "uscis-opt-f1": {
+    "via": "web",
+    "chunks": 10,
+    "statuses": [
+      "guidance"
+    ],
+    "built_at": "2026-12-07T23:34:46+00:00"
+  },
+  "uscis-i765": {
+    "via": "web",
+    "chunks": 20,
+    "statuses": [
+      "guidance"
+    ],
+    "built_at": "2026-12-07T23:34:46+00:00"
+  },
+  "_built_on": "2026-12-07"
+}
