@@ -15,6 +15,10 @@ class Route(BaseModel):
                                               "A message can both report an event and ask a question.")
     question: str | None = Field(default=None, description="The rule question, rewritten to stand alone, "
                                                            "if the message asks one")
+    search_queries: list[str] = Field(
+        default_factory=list,
+        description="For a question: 2-3 short search queries in the vocabulary of the regulation and "
+                    "school pages (e.g. 'unpaid employment 20 hours per week' for volunteering)")
     reason: str = Field(description="One short phrase explaining the routing")
 
 

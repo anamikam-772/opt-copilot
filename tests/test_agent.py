@@ -219,3 +219,18 @@ def test_status_summary_text():
                                                      "end": "2028-01-14"}]})
     s = status_summary(compute_status(t, date(2027, 2, 13)))
     assert "30 of 90" in s and "Apr 14, 2027" in s
+
+
+def test_multi_query_retrieval_fuses_rewrites():
+    from opt_copilot.agent.qa import retrieve
+
+    class R:
+        def search(self, q, k=12):
+            pool = {"volunteer": [CHUNKS[1]], "unpaid": [CHUNKS[2], CHUNKS[0]]}
+            hits = [c for key, cs in pool.items() if key in q for c in cs]
+            return [Hit(chunk=c, score=1.0, bm25_rank=i, dense_rank=None) for i, c in enumerate(hits)]
+
+    only_q = retrieve(R(), "can I volunteer?")
+    fused = retrieve(R(), "can I volunteer?", ["unpaid employment 20 hours"])
+    assert [s.chunk["id"] for s in only_q] == ["b"]
+    assert {s.chunk["id"] for s in fused} == {"a", "b", "c"}

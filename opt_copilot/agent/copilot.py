@@ -132,7 +132,8 @@ class Copilot:
 
         if "question" in route.intents:
             qa = answer_question(self.llm, self.retrieval, route.question or message,
-                                 status_block(report) if timeline.authorizations else None)
+                                 status_block(report) if timeline.authorizations else None,
+                                 queries=route.search_queries)
             reply.append(qa.answer.answer)
         elif "status_check" in route.intents:
             reply.append(status_summary(report))

@@ -8,7 +8,10 @@ Intents:
 - status_check: asks about their own numbers (days used, days left, what is due).
 - chitchat: greetings or anything unrelated.
 List every intent present. If there is a question, rewrite it to stand alone using the recent
-conversation (resolve "it", "that", "my job")."""
+conversation (resolve "it", "that", "my job"), and write 2-3 search_queries that use the official
+terms students don't: e.g. "volunteer" -> "unpaid employment at least 20 hours per week";
+"jobless days" -> "aggregate of 90 days of unemployment"; "tell the school" -> "report within 10 days
+SEVP Portal Compass"; "H-1B gap" -> "cap-gap extension"."""
 
 RERANK = """You judge which sources help answer an F-1 OPT question.
 Score every source 0-3: 3 directly answers; 2 needed context (definitions, exceptions, who to report to);

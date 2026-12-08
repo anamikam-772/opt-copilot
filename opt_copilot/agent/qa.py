@@ -63,10 +63,19 @@ def _cited_ids(text: str) -> list[str]:
     return re.findall(r"\[(S\d+)\]", text)
 
 
-def retrieve(retrieval, question: str, k: int = CANDIDATES) -> list[Source]:
-    hits = retrieval.search(question, k=k)
-    return [Source(sid=f"S{i + 1}", chunk=h.chunk, bm25_rank=h.bm25_rank, dense_rank=h.dense_rank)
-            for i, h in enumerate(hits)]
+def retrieve(retrieval, question: str, queries: list[str] | None = None, k: int = CANDIDATES) -> list[Source]:
+    """Search with the question plus rewritten queries; fuse the lists by reciprocal rank."""
+    runs = [retrieval.search(q, k=k) for q in [question, *(queries or [])[:3]] if q and q.strip()]
+    scores: dict[str, float] = {}
+    first: dict[str, object] = {}
+    for hits in runs:
+        for rank, h in enumerate(hits):
+            cid = h.chunk["id"]
+            scores[cid] = scores.get(cid, 0.0) + 1.0 / (60 + rank + 1)
+            first.setdefault(cid, h)
+    ordered = sorted(scores, key=lambda c: -scores[c])[:k]
+    return [Source(sid=f"S{i + 1}", chunk=first[c].chunk, bm25_rank=first[c].bm25_rank,
+                   dense_rank=first[c].dense_rank) for i, c in enumerate(ordered)]
 
 
 def rerank(llm, question: str, cands: list[Source], keep: int = KEEP) -> list[Source]:
@@ -117,8 +126,9 @@ def _context(question: str, sources: list[Source], status_block: str | None) -> 
     return "\n\n".join(parts)
 
 
-def answer_question(llm, retrieval, question: str, status_block: str | None = None) -> QAResult:
-    cands = retrieve(retrieval, question)
+def answer_question(llm, retrieval, question: str, status_block: str | None = None,
+                    queries: list[str] | None = None) -> QAResult:
+    cands = retrieve(retrieval, question, queries)
     if not cands:
         empty = Answer(answer="I couldn't find anything about that in the official sources I use.",
                        cited=[], escalate_to_dso=False, insufficient_sources=True)
