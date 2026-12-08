@@ -117,6 +117,12 @@ def reset(req: UserRequest) -> dict:
     return {"ok": True}
 
 
+@app.post("/api/admin/index")
+def build_index() -> dict:
+    """Embed the corpus now (in-request, full CPU) and share it through Cloud Storage. Idempotent."""
+    return retrieval.build_now()
+
+
 @app.get("/api/diag")
 def diag(llm_check: bool = False) -> dict:
     out = {"model": LLM_MODEL, "project": vertex_project(), "retrieval": retrieval.info(),

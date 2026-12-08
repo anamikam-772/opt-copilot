@@ -120,6 +120,13 @@ class RetrievalService:
             log.exception("embedding build failed; serving BM25 only")
         self.dense_seconds = round(time.time() - t0, 1)
 
+    def build_now(self) -> dict:
+        """Build (or load) inside a request, where Cloud Run gives the instance full CPU.
+        Background threads are throttled between requests on request-based billing."""
+        if not str(self.dense_state).startswith("ready"):
+            self._build()
+        return self.info()
+
     def _activate(self, emb: np.ndarray) -> None:
         self.index.embedder = self._embed_fn
         self.index.embeddings = emb
