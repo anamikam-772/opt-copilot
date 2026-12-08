@@ -1,44 +1,49 @@
-"""FastAPI entry point. Agents, chat and the inbox get added on top of this."""
+"""FastAPI app: chat UI at /, agent endpoints under /api."""
 
+import logging
+import time
 from datetime import date
+from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 
+from opt_copilot.agent.copilot import Copilot
+from opt_copilot.agent.events import CannotApply
+from opt_copilot.agent.memory import make_store
+from opt_copilot.llm import LLM_MODEL, GeminiLLM, embed_texts, start_usage, vertex_project
+from opt_copilot.retrieval.service import RetrievalService
 from opt_copilot.status.engine import compute_status
 from opt_copilot.status.models import StatusReport, Timeline
 from opt_copilot.status.rules import ALL_RULES
 
+logging.basicConfig(level=logging.INFO)
+STATIC = Path(__file__).with_name("static")
+
 app = FastAPI(title="OPT Copilot")
+retrieval = RetrievalService(embed_fn=embed_texts)
+store, store_error = make_store()
+llm = GeminiLLM()
+copilot = Copilot(llm, retrieval, store)
 
 
-HOME = """<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>OPT Copilot</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:3rem auto;padding:0 1rem;color:#1d1d1f}
-code{background:#f2f2f4;padding:.1rem .3rem;border-radius:4px}a{color:#0b57d0}</style></head><body>
-<h1>OPT Copilot</h1>
-<p>An agent that helps F-1 students stay in status on post-completion and STEM OPT: it tracks
-unemployment days and reporting deadlines, and answers rule questions from official sources only.</p>
-<p><em>The chat interface is being built. Available now:</em></p>
-<ul>
-<li><a href="/health"><code>GET /health</code></a></li>
-<li><a href="/api/rules"><code>GET /api/rules</code></a>: the rules the status engine uses, with citations</li>
-<li><a href="/docs"><code>/docs</code></a>: try <code>POST /api/status</code> with your own OPT timeline</li>
-</ul>
-<p style="color:#666;font-size:14px">Not legal advice. Your DSO and your SEVIS record are authoritative.</p>
-</body></html>"""
+@app.on_event("startup")
+def _warm() -> None:
+    retrieval.warm(background=True)
 
 
-@app.get("/", response_class=HTMLResponse)
-def home() -> str:
-    return HOME
+@app.get("/")
+def home() -> FileResponse:
+    return FileResponse(STATIC / "index.html")
 
 
 @app.get("/health")
 def health() -> dict:
     return {"ok": True}
 
+
+# ---------- deterministic status engine ----------
 
 class StatusRequest(BaseModel):
     timeline: Timeline
@@ -47,9 +52,74 @@ class StatusRequest(BaseModel):
 
 @app.post("/api/status", response_model=StatusReport)
 def status(req: StatusRequest) -> StatusReport:
-    return compute_status(req.timeline, req.as_of or date.today())
+    return compute_status(req.timeline, req.as_of or copilot.today_fn())
 
 
 @app.get("/api/rules")
 def rules() -> list[dict]:
     return [r.__dict__ for r in ALL_RULES]
+
+
+# ---------- agent ----------
+
+class ChatRequest(BaseModel):
+    user_id: str = Field(min_length=8, max_length=64)
+    message: str = Field(min_length=1, max_length=2000)
+    as_of: date | None = Field(default=None, description="Pretend today is this date (demo mode)")
+
+
+class UserRequest(BaseModel):
+    user_id: str = Field(min_length=8, max_length=64)
+    as_of: date | None = None
+
+
+@app.post("/api/chat")
+def chat(req: ChatRequest) -> dict:
+    try:
+        return copilot.chat(req.user_id, req.message, req.as_of)
+    except Exception as e:  # noqa: BLE001
+        logging.exception("chat failed")
+        raise HTTPException(502, f"The model call failed ({type(e).__name__}). Try again in a moment.") from e
+
+
+@app.post("/api/me")
+def me(req: UserRequest) -> dict:
+    return copilot.snapshot(req.user_id, req.as_of)
+
+
+@app.post("/api/proposals/{pid}/confirm")
+def confirm(pid: str, req: UserRequest) -> dict:
+    try:
+        return copilot.confirm(req.user_id, pid, req.as_of)
+    except KeyError:
+        raise HTTPException(404, "That update is no longer pending.") from None
+    except (CannotApply, ValueError) as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@app.post("/api/proposals/{pid}/reject")
+def reject(pid: str, req: UserRequest) -> dict:
+    return copilot.reject(req.user_id, pid, req.as_of)
+
+
+@app.post("/api/reset")
+def reset(req: UserRequest) -> dict:
+    copilot.reset(req.user_id)
+    return {"ok": True}
+
+
+@app.get("/api/diag")
+def diag(llm_check: bool = False) -> dict:
+    out = {"model": LLM_MODEL, "project": vertex_project(), "retrieval": retrieval.info(),
+           "memory": store.kind, "memory_error": store_error}
+    if llm_check:
+        from opt_copilot.agent.schemas import Route
+        usage = start_usage()
+        t0 = time.time()
+        try:
+            r = llm.json("diag", "Route the message.", "MESSAGE: hello", Route)
+            out["llm"] = {"ok": True, "intents": r.intents, "seconds": round(time.time() - t0, 2)}
+        except Exception as e:  # noqa: BLE001
+            out["llm"] = {"ok": False, "error": f"{type(e).__name__}: {str(e)[:400]}"}
+        out["usage"] = usage.totals()
+    return out

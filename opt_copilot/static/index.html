@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OPT Copilot</title>
+<style>
+:root{
+  --bg:#f6f5f1; --panel:#ffffff; --ink:#1c1b19; --muted:#6b675f; --line:#e4e1d9;
+  --accent:#1f4d3a; --accent-soft:#e6efe9; --warn:#9a5b00; --warn-soft:#fbf0dc;
+  --crit:#a3271b; --crit-soft:#fbe6e3; --info:#28508a; --info-soft:#e4ecf8;
+  --radius:12px; --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{font-weight:700;font-size:18px;letter-spacing:-.01em}
+.brand span{color:var(--accent)}
+.tag{color:var(--muted);font-size:13px}
+.spacer{flex:1}
+.ctl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.ctl input{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+button:disabled{opacity:.5;cursor:default}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;padding:20px 24px;height:calc(100% - 59px)}
+@media (max-width:900px){main{grid-template-columns:1fr;height:auto}}
+.chat{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);min-height:0}
+#log{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:760px}
+.msg.student{align-self:flex-end;background:var(--accent-soft);padding:10px 14px;border-radius:14px 14px 4px 14px}
+.msg.copilot{align-self:flex-start}
+.bubble p{margin:0 0 8px}.bubble p:last-child{margin:0}
+.bubble ul{margin:4px 0 8px 18px;padding:0}
+sup.cite{font-size:11px;font-weight:600;color:var(--accent);cursor:pointer;padding:0 1px}
+.sources{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.src{display:inline-flex;align-items:center;gap:6px;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--ink);text-decoration:none;background:#fff}
+.src b{font-weight:600}
+.badge{font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px;white-space:nowrap}
+.b-in_effect{background:var(--accent-soft);color:var(--accent)}
+.b-proposed{background:var(--warn-soft);color:var(--warn)}
+.b-final_not_yet_effective{background:var(--info-soft);color:var(--info)}
+.b-guidance{background:#efede8;color:var(--muted)}
+.meta{display:flex;gap:10px;align-items:center;margin-top:6px;font-size:12px;color:var(--muted)}
+.ok{color:var(--accent)}.notok{color:var(--warn)}
+.esc{margin-top:8px;background:var(--crit-soft);color:var(--crit);padding:8px 12px;border-radius:10px;font-size:13px}
+details.trace{margin-top:6px;font-size:12px;color:var(--muted)}
+details.trace summary{cursor:pointer}
+details.trace pre{white-space:pre-wrap;font:12px/1.45 var(--mono);background:#faf9f6;border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--ink);max-height:340px;overflow:auto}
+.proposal{border:1px solid var(--line);border-left:4px solid var(--info);border-radius:10px;padding:10px 12px;margin-top:8px;background:#fff;display:flex;gap:10px;align-items:center}
+.proposal .what{flex:1}
+.proposal small{display:block;color:var(--muted);font-size:12px}
+.proposal.done{border-left-color:var(--accent);opacity:.7}
+.proposal.gone{border-left-color:var(--line);opacity:.5}
+form#ask{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+form#ask textarea{flex:1;resize:none;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;min-height:44px;max-height:140px}
+.examples{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 12px}
+.examples button{font-size:12px;border-radius:999px;padding:4px 10px;color:var(--muted)}
+aside{display:flex;flex-direction:column;gap:14px;overflow:auto;min-height:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.big{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.big small{font-size:15px;font-weight:500;color:var(--muted)}
+.bar{height:8px;background:#ecebe6;border-radius:999px;margin:10px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .3s}
+.bar.warn i{background:var(--warn)}.bar.crit i{background:var(--crit)}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .r{color:var(--muted);text-align:right;white-space:nowrap}
+.w{font-size:13px;padding:7px 10px;border-radius:8px;margin-top:6px}
+.w-critical{background:var(--crit-soft);color:var(--crit)}.w-warn{background:var(--warn-soft);color:var(--warn)}.w-info{background:#f1f0ec;color:var(--muted)}
+.st-overdue{color:var(--crit);font-weight:600}.st-upcoming{color:var(--warn)}.st-done_on_time{color:var(--accent)}.st-done_late{color:var(--warn)}
+.empty{color:var(--muted);font-size:13px}
+.typing{color:var(--muted);font-size:13px}
+footer{font-size:12px;color:var(--muted);padding:0 4px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">OPT <span>Copilot</span></div>
+  <div class="tag">Stay in status on post-completion &amp; STEM OPT</div>
+  <div class="spacer"></div>
+  <label class="ctl" title="Demo mode: count days as if today were this date">Today is
+    <input type="date" id="asof"></label>
+  <button class="ghost" id="reset" title="Forget my timeline and conversation">Start over</button>
+</header>
+
+<main>
+  <section class="chat">
+    <div id="log"></div>
+    <div class="examples" id="examples"></div>
+    <form id="ask">
+      <textarea id="q" rows="1" placeholder="Tell me your EAD or job dates, or ask about an OPT rule…"></textarea>
+      <button class="primary" id="send">Send</button>
+    </form>
+  </section>
+
+  <aside>
+    <div class="card" id="statusCard">
+      <h3>Unemployment days</h3>
+      <div class="big" id="used">–</div>
+      <div class="bar" id="bar"><i style="width:0"></i></div>
+      <div class="empty" id="usedNote">Add your EAD dates to start counting.</div>
+      <div id="warnings"></div>
+    </div>
+    <div class="card">
+      <h3>Reporting deadlines</h3>
+      <div id="deadlines" class="empty">None yet.</div>
+    </div>
+    <div class="card">
+      <h3>Your confirmed timeline</h3>
+      <div id="timeline" class="empty">Nothing confirmed yet.</div>
+    </div>
+    <footer>Counted by code from your confirmed timeline, never by the model. Answers come only from
+      8 CFR 214.2(f), the Federal Register, USCIS/SEVP and Columbia ISSO pages, and are checked by a critic.
+      Not legal advice: your DSO and SEVIS record are authoritative.</footer>
+  </aside>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let uid = store.get("optc_uid");
+if(!uid){uid = "u-" + crypto.randomUUID().replace(/-/g,"").slice(0,20); store.set("optc_uid", uid);}
+const asofEl = $("#asof");
+asofEl.value = store.get("optc_asof") || new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+asofEl.onchange = () => {store.set("optc_asof", asofEl.value); refresh();};
+
+const EXAMPLES = [
+  "My EAD runs Jan 15, 2027 to Jan 14, 2028",
+  "I started at Stripe on March 20, 2027, 40 hours a week",
+  "How many unemployment days do I have left?",
+  "Do I have to pay the $70,000 OPT fee?",
+  "Can I volunteer to stop the unemployment clock?",
+  "What do I have to report, and how fast?",
+];
+for(const e of EXAMPLES){const b=document.createElement("button");b.type="button";b.textContent=e;b.onclick=()=>{$("#q").value=e;send();};$("#examples").appendChild(b);}
+
+const esc = s => String(s??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = d => d ? new Date(d+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}) : "";
+const STATUS_LABEL = {in_effect:"In effect", proposed:"Proposed, not in effect", final_not_yet_effective:"Final, not yet effective", guidance:"Guidance"};
+
+function md(text, citeIndex){
+  let h = esc(text)
+    .replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")
+    .replace(/(^|\W)_(.+?)_(?=\W|$)/g,"$1<i>$2</i>")
+    .replace(/\[(S\d+)\]/g,(m,sid)=> citeIndex[sid] ? `<sup class="cite" data-sid="${sid}">${citeIndex[sid]}</sup>` : "");
+  const out=[]; let list=null;
+  for(const line of h.split("\n")){
+    if(/^\s*[-•]\s+/.test(line)){ if(!list){list=[];} list.push(line.replace(/^\s*[-•]\s+/,"")); continue; }
+    if(list){out.push("<ul>"+list.map(x=>`<li>${x}</li>`).join("")+"</ul>"); list=null;}
+    if(line.trim()) out.push(`<p>${line}</p>`);
+  }
+  if(list) out.push("<ul>"+list.map(x=>`<li>${x}</li>`).join("")+"</ul>");
+  return out.join("");
+}
+
+function add(role, html){
+  const d=document.createElement("div"); d.className="msg "+role; d.innerHTML=html; $("#log").appendChild(d);
+  $("#log").scrollTop=$("#log").scrollHeight; return d;
+}
+
+function renderCopilot(r){
+  const idx={}; (r.citations||[]).forEach((c,i)=>idx[c.sid]=i+1);
+  let h=`<div class="bubble">${md(r.reply, idx)}</div>`;
+  if(r.escalate) h+=`<div class="esc">Contact your DSO / Columbia ISSO about this soon.</div>`;
+  if(r.citations?.length){
+    h+=`<div class="sources">`+r.citations.map((c,i)=>
+      `<a class="src" href="${esc(c.url)}" target="_blank" rel="noopener" id="src-${esc(c.sid)}-${Date.now()}">
+        <b>${i+1}</b> ${esc(c.authority_label)} · ${esc(c.section)}
+        <span class="badge b-${esc(c.status)}">${esc(STATUS_LABEL[c.status]||c.status)}</span></a>`).join("")+`</div>`;
+  }
+  const t=r.trace||{}; const u=t.usage||{};
+  const meta=[];
+  if(r.verified===true) meta.push(`<span class="ok">✓ checked by the critic${t.critic_rounds?.length>1?` (${t.critic_rounds.length-1} revision${t.critic_rounds.length>2?"s":""})`:""}</span>`);
+  if(r.verified===false) meta.push(`<span class="notok">⚠ the critic couldn't fully verify this answer</span>`);
+  if(u.calls) meta.push(`${u.calls} model calls · ${(u.prompt_tokens+u.completion_tokens).toLocaleString()} tokens · ${u.seconds}s`);
+  if(meta.length) h+=`<div class="meta">${meta.join(" · ")}</div>`;
+  for(const p of r.proposals||[]) h+=proposalCard(p);
+  h+=`<details class="trace"><summary>How I got this</summary><pre>${esc(traceText(r))}</pre></details>`;
+  const el=add("copilot", h);
+  el.querySelectorAll("sup.cite").forEach(s=>s.onclick=()=>{const a=el.querySelectorAll(".src")[idx[s.dataset.sid]-1]; a&&a.scrollIntoView({block:"nearest"}); a&&a.animate([{background:"#e6efe9"},{background:"#fff"}],{duration:900});});
+  wireProposals(el);
+}
+
+function traceText(r){
+  const t=r.trace||{}; const L=[];
+  L.push(`ROUTER → ${(t.route?.intents||[]).join(", ")}  (${t.route?.reason||""})`);
+  if(t.route?.question) L.push(`  question: ${t.route.question}`);
+  if(t.retrieval?.length){
+    L.push(`\nRETRIEVAL (hybrid: BM25 + embeddings [${t.dense}], fused with RRF) → RERANK (keep score ≥ 2)`);
+    for(const s of t.retrieval) L.push(`  ${t.kept.includes(s.sid)?"✓":" "} ${s.sid.padEnd(3)} rerank=${s.rerank_score??"-"} bm25#=${s.bm25_rank??"-"} dense#=${s.dense_rank??"-"}  [${s.status}] ${s.section}`);
+  }
+  for(const c of t.critic_rounds||[]){
+    L.push(`\nCRITIC round ${c.round}: ${c.verdict.toUpperCase()}${c.code_checks?`  (${c.code_checks} from code checks)`:""}`);
+    for(const i of c.issues) L.push(`  - ${i.type}: "${i.quote}" → ${i.fix}`);
+  }
+  if(r.proposals?.length){L.push(`\nEXTRACTED (pending your confirmation):`); for(const p of r.proposals) L.push(`  - ${p.type}: ${p.summary}`);}
+  const u=t.usage||{};
+  if(u.by_agent){L.push(`\nMODEL CALLS`); for(const c of u.by_agent) L.push(`  ${c.agent.padEnd(10)} in=${c.prompt_tokens} out=${c.completion_tokens} ${c.seconds.toFixed(1)}s${c.ok?"":" ERROR "+c.error}`);}
+  return L.join("\n");
+}
+
+function proposalCard(p){
+  return `<div class="proposal" data-pid="${esc(p.id)}"><div class="what">${esc(p.summary)}<small>${esc(p.type.replace(/_/g," "))} · not counted until you confirm</small></div>
+    <button class="primary" data-act="confirm">Confirm</button><button data-act="reject">Discard</button></div>`;
+}
+function wireProposals(el){
+  el.querySelectorAll(".proposal").forEach(card=>{
+    card.querySelectorAll("button").forEach(b=>b.onclick=async()=>{
+      card.querySelectorAll("button").forEach(x=>x.disabled=true);
+      const act=b.dataset.act;
+      try{
+        const res=await api(`/api/proposals/${card.dataset.pid}/${act}`,{user_id:uid,as_of:asofEl.value||null});
+        card.classList.add(act==="confirm"?"done":"gone");
+        card.querySelector("small").textContent = act==="confirm" ? "Confirmed and saved" : "Discarded";
+        card.querySelectorAll("button").forEach(x=>x.remove());
+        paint(res.status,res.timeline);
+      }catch(e){card.querySelector("small").textContent=e.message; card.querySelectorAll("button").forEach(x=>x.disabled=false);}
+    });
+  });
+}
+
+async function api(path, body){
+  const r=await fetch(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.detail||`Error ${r.status}`);
+  return j;
+}
+
+function paint(s, t){
+  if(!s) return;
+  const has = s.periods && s.periods.length;
+  $("#used").innerHTML = has ? `${s.used}<small> of ${s.limit} used</small>` : "–";
+  const pct = has ? Math.min(100, 100*s.used/s.limit) : 0;
+  $("#bar").className = "bar" + (s.remaining<=10&&has?" crit":s.remaining<=30&&has?" warn":"");
+  $("#bar i").style.width = pct+"%";
+  let note = has ? `${s.remaining} days left · as of ${fmt(s.as_of)}` : "Add your EAD dates to start counting.";
+  if(has && s.used_sevis_view>s.used) note += ` · SEVIS may show ${s.used_sevis_view}`;
+  if(has && s.currently_unemployed && s.limit_reached_on) note += ` · limit on ${fmt(s.limit_reached_on)} if nothing changes`;
+  $("#usedNote").textContent = note;
+  $("#warnings").innerHTML = (s.warnings||[]).filter(w=>w.level!=="info").map(w=>`<div class="w w-${w.level}">${esc(w.message)}</div>`).join("");
+  const dl = s.deadlines||[];
+  $("#deadlines").className = dl.length?"":"empty";
+  $("#deadlines").innerHTML = dl.length ? dl.map(d=>`<div class="row"><span>${esc(d.label)}</span><span class="r st-${d.state}">${
+      d.state==="upcoming"?`due ${fmt(d.due)} (${d.days_left}d)`:d.state==="overdue"?`overdue since ${fmt(d.due)}`:d.state==="done_late"?"reported late":"reported ✓"}</span></div>`).join("") : "None yet.";
+  if(t){
+    const rows=[];
+    for(const a of t.authorizations||[]) rows.push(`<div class="row"><span>EAD (${a.kind==="stem"?"STEM":"post-completion"})</span><span class="r">${fmt(a.start)} – ${fmt(a.end)}</span></div>`);
+    for(const e of t.employments||[]) rows.push(`<div class="row"><span>${esc(e.employer)}${e.hours_per_week<20?` <small>(${e.hours_per_week} h/wk)</small>`:""}</span><span class="r">${fmt(e.start)} – ${e.end?fmt(e.end):"now"}</span></div>`);
+    for(const m of t.address_changes||[]) rows.push(`<div class="row"><span>Moved</span><span class="r">${fmt(m.moved_on)}</span></div>`);
+    $("#timeline").className = rows.length?"":"empty";
+    $("#timeline").innerHTML = rows.join("") || "Nothing confirmed yet.";
+  }
+}
+
+async function refresh(){
+  try{ const s=await api("/api/me",{user_id:uid,as_of:asofEl.value||null}); paint(s.status,s.timeline); return s; }catch(e){ return null; }
+}
+
+async function send(ev){
+  ev&&ev.preventDefault();
+  const q=$("#q").value.trim(); if(!q) return;
+  $("#q").value=""; $("#send").disabled=true;
+  add("student", `<div class="bubble">${esc(q)}</div>`);
+  const typing=add("copilot", `<div class="typing">Thinking: routing, searching official sources, checking with the critic…</div>`);
+  try{
+    const r=await api("/api/chat",{user_id:uid,message:q,as_of:asofEl.value||null});
+    typing.remove(); renderCopilot(r); paint(r.status);
+  }catch(e){ typing.innerHTML=`<div class="w w-critical">${esc(e.message)}</div>`; }
+  $("#send").disabled=false; $("#q").focus();
+}
+$("#ask").onsubmit=send;
+$("#q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});
+
+$("#reset").onclick=async()=>{
+  if(!window.confirmReset){ $("#reset").textContent="Click again to erase"; window.confirmReset=true; setTimeout(()=>{window.confirmReset=false;$("#reset").textContent="Start over";},3000); return; }
+  await api("/api/reset",{user_id:uid}); $("#log").innerHTML=""; window.confirmReset=false; $("#reset").textContent="Start over"; boot();
+};
+
+async function boot(){
+  const s = await refresh();
+  if(s && s.history && s.history.length){
+    for(const h of s.history.slice(-8)){
+      if(h.role==="student") add("student",`<div class="bubble">${esc(h.text)}</div>`);
+      else if(h.role==="copilot") add("copilot",`<div class="bubble">${md(h.text,{})}</div>`);
+    }
+    add("copilot",`<div class="meta">Welcome back. Your timeline and recent conversation were restored.</div>`);
+    if(s.pending?.length){ const el=add("copilot", `<div class="bubble">Still waiting for your confirmation:</div>`+s.pending.map(proposalCard).join("")); wireProposals(el); }
+  } else {
+    add("copilot",`<div class="bubble"><p><b>Hi, I'm OPT Copilot.</b> Tell me the dates on your EAD card and when jobs start or end, and I'll keep count of your unemployment days and reporting deadlines. Nothing is saved until you confirm it.</p><p>You can also ask about OPT rules. I answer only from 8 CFR 214.2(f), the Federal Register, USCIS/SEVP and Columbia ISSO pages, and a critic checks every answer before you see it.</p></div>`);
+  }
+}
+boot();
+</script>
+</body>
+</html>
