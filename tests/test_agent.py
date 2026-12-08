@@ -52,8 +52,9 @@ class FakeLLM:
         self.script = {k: list(v) for k, v in script.items()}
         self.calls = []
 
-    def json(self, agent, system, user, schema):
+    def json(self, agent, system, user, schema, effort=None):
         self.calls.append((agent, user))
+        self.efforts = getattr(self, 'efforts', []) + [(agent, effort)]
         item = self.script[agent].pop(0)
         out = item(user) if callable(item) else item
         assert isinstance(out, schema), (agent, schema)
@@ -234,3 +235,10 @@ def test_multi_query_retrieval_fuses_rewrites():
     fused = retrieve(R(), "can I volunteer?", ["unpaid employment 20 hours"])
     assert [s.chunk["id"] for s in only_q] == ["b"]
     assert {s.chunk["id"] for s in fused} == {"a", "b", "c"}
+
+
+def test_generator_effort_is_dynamic():
+    from opt_copilot.agent.qa import generator_effort
+    assert generator_effort([Source("S1", CHUNKS[0])], None) == "low"
+    assert generator_effort([Source("S1", CHUNKS[1])], None) == "medium"      # proposed rule involved
+    assert generator_effort([Source("S1", CHUNKS[0])], "used 70 of 90") == "medium"  # student's numbers

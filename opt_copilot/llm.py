@@ -23,10 +23,17 @@ EMBED_MODEL = os.environ.get("EMBED_MODEL", "vertex_ai/text-embedding-005")
 EMBED_LOCATION = os.environ.get("EMBED_LOCATION", "us-central1")
 
 
+# Reasoning effort per agent: small, well-specified jobs think little; the critic thinks
+# more. The generator's effort is chosen per question (see qa.generator_effort).
+DEFAULT_EFFORT = {"router": "low", "extractor": "low", "reranker": "low", "critic": "medium",
+                  "generator": "low", "diag": "low"}
+
+
 @dataclass
 class Call:
     agent: str
     model: str
+    effort: str | None = None
     prompt_tokens: int = 0
     completion_tokens: int = 0
     seconds: float = 0.0
@@ -81,7 +88,7 @@ def vertex_project() -> str | None:
 
 
 class LLM(Protocol):
-    def json(self, agent: str, system: str, user: str, schema: type[T]) -> T: ...
+    def json(self, agent: str, system: str, user: str, schema: type[T], effort: str | None = None) -> T: ...
 
 
 def _strip_fences(text: str) -> str:
@@ -96,19 +103,22 @@ class GeminiLLM:
     def __init__(self, model: str = LLM_MODEL, location: str = LLM_LOCATION, temperature: float = 0.1):
         self.model, self.location, self.temperature = model, location, temperature
 
-    def json(self, agent: str, system: str, user: str, schema: type[T]) -> T:
+    def json(self, agent: str, system: str, user: str, schema: type[T], effort: str | None = None) -> T:
         import litellm
+
+        effort = effort or DEFAULT_EFFORT.get(agent)
 
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         last_err = None
         for attempt in range(2):
             t0 = time.time()
-            call = Call(agent=agent, model=self.model)
+            call = Call(agent=agent, model=self.model, effort=effort)
             try:
                 resp = litellm.completion(
                     model=self.model, messages=messages, response_format=schema,
                     temperature=self.temperature, vertex_project=vertex_project(),
-                    vertex_location=self.location, drop_params=True, timeout=60)
+                    vertex_location=self.location, drop_params=True, timeout=60,
+                    **({"reasoning_effort": effort} if effort else {}))
                 usage = getattr(resp, "usage", None)
                 call.prompt_tokens = getattr(usage, "prompt_tokens", 0) or 0
                 call.completion_tokens = getattr(usage, "completion_tokens", 0) or 0

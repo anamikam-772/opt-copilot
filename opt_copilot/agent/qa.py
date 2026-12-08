@@ -118,6 +118,13 @@ def deterministic_issues(ans: Answer, sources: list[Source]) -> list[Issue]:
     return issues
 
 
+def generator_effort(sources: list[Source], status_block: str | None) -> str:
+    """Dynamic reasoning effort: think harder when the answer must reconcile the student's own
+    numbers or a rule whose legal status is not simply 'in effect'."""
+    tricky = any(s.chunk["status"] in ("proposed", "final_not_yet_effective") for s in sources)
+    return "medium" if (status_block or tricky) else "low"
+
+
 def _context(question: str, sources: list[Source], status_block: str | None) -> str:
     parts = [f"QUESTION: {question}"]
     if status_block:
@@ -136,7 +143,8 @@ def answer_question(llm, retrieval, question: str, status_block: str | None = No
     sources = rerank(llm, question, cands)
     ctx = _context(question, sources, status_block)
 
-    ans = llm.json("generator", prompts.GENERATOR, ctx, Answer)
+    effort = generator_effort(sources, status_block)
+    ans = llm.json("generator", prompts.GENERATOR, ctx, Answer, effort=effort)
     rounds: list[dict] = []
     for i in range(MAX_REVISIONS + 1):
         hard = deterministic_issues(ans, sources)
@@ -153,7 +161,8 @@ def answer_question(llm, retrieval, question: str, status_block: str | None = No
             break
         feedback = "\n".join(f"- {x.type}: \"{x.quote}\" -> {x.fix}" for x in issues)
         ans = llm.json("generator", prompts.GENERATOR + "\n\n" + prompts.REVISE,
-                       f"{ctx}\n\nYOUR PREVIOUS ANSWER:\n{ans.answer}\n\nCRITIC ISSUES:\n{feedback}", Answer)
+                       f"{ctx}\n\nYOUR PREVIOUS ANSWER:\n{ans.answer}\n\nCRITIC ISSUES:\n{feedback}", Answer,
+                       effort="medium")
 
     verified = rounds[-1]["verdict"] == "pass"
     return QAResult(answer=ans, sources=sources, candidates=cands, rounds=rounds, verified=verified)

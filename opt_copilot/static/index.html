@@ -199,7 +199,7 @@ function traceText(r){
   }
   if(r.proposals?.length){L.push(`\nEXTRACTED (pending your confirmation):`); for(const p of r.proposals) L.push(`  - ${p.type}: ${p.summary}`);}
   const u=t.usage||{};
-  if(u.by_agent){L.push(`\nMODEL CALLS`); for(const c of u.by_agent) L.push(`  ${c.agent.padEnd(10)} in=${c.prompt_tokens} out=${c.completion_tokens} ${c.seconds.toFixed(1)}s${c.ok?"":" ERROR "+c.error}`);}
+  if(u.by_agent){L.push(`\nMODEL CALLS`); for(const c of u.by_agent) L.push(`  ${c.agent.padEnd(10)} effort=${(c.effort||"-").padEnd(6)} in=${c.prompt_tokens} out=${c.completion_tokens} ${c.seconds.toFixed(1)}s${c.ok?"":" ERROR "+c.error}`);}
   return L.join("\n");
 }
 
