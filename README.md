@@ -5,6 +5,8 @@ tracks unemployment days and reporting deadlines from your own timeline, and it
 answers rule questions only from official sources, always saying whether a rule is
 in effect, final but not yet effective, or only proposed.
 
+**Live:** https://opt-copilot-798912754162.us-east1.run.app (Cloud Run, us-east1, continuous deployment from `main`)
+
 > Work in progress. The final README (deployed link, three grader tasks, concept → file
 > map) gets written before submission. DESIGN.md is written separately, by hand.
 
