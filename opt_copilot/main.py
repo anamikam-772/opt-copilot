@@ -22,7 +22,15 @@ logging.basicConfig(level=logging.INFO)
 STATIC = Path(__file__).with_name("static")
 
 app = FastAPI(title="OPT Copilot")
-retrieval = RetrievalService(embed_fn=embed_texts)
+def _gcs_cache():
+    from opt_copilot.retrieval.service import GcsCache
+    project = vertex_project()
+    if not project:
+        raise RuntimeError("no Google Cloud project")
+    return GcsCache(project)
+
+
+retrieval = RetrievalService(embed_fn=embed_texts, cache_factory=_gcs_cache)
 store, store_error = make_store()
 llm = GeminiLLM()
 copilot = Copilot(llm, retrieval, store)
@@ -30,6 +38,7 @@ copilot = Copilot(llm, retrieval, store)
 
 @app.on_event("startup")
 def _warm() -> None:
+    import litellm  # noqa: F401 - slow import; pay it at startup, not on the first chat
     retrieval.warm(background=True)
 
 

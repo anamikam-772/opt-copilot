@@ -52,3 +52,34 @@ def test_dense_brings_in_paraphrase():
     hits = idx.search("how long can I stay jobless", k=1)
     assert hits[0].chunk["id"] == "1"
     assert hits[0].dense_rank == 0
+
+
+def test_service_uses_shared_cache_then_builds_and_uploads():
+    from opt_copilot.retrieval.service import RetrievalService
+
+    calls = {"embed": 0, "put": 0}
+
+    def embed(texts):
+        calls["embed"] += 1
+        return np.ones((len(texts), 3), dtype=np.float32)
+
+    class Cache:
+        def __init__(self, stored=None):
+            self.stored = stored
+
+        def get(self, key):
+            return self.stored
+
+        def put(self, key, emb):
+            calls["put"] += 1
+            self.stored = emb
+
+    svc = RetrievalService(embed_fn=embed, cache_factory=lambda: Cache())
+    svc.index = HybridIndex(CHUNKS)
+    svc._build()
+    assert svc.dense_state == "ready" and calls == {"embed": 1, "put": 1}
+
+    svc2 = RetrievalService(embed_fn=embed, cache_factory=lambda: Cache(np.ones((len(CHUNKS), 3), np.float32)))
+    svc2.index = HybridIndex(CHUNKS)
+    svc2._build()
+    assert svc2.dense_state == "ready (shared cache)" and calls["embed"] == 1

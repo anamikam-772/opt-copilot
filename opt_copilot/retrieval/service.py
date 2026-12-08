@@ -7,8 +7,10 @@ ready, search runs BM25-only, so a cold start never blocks a request.
 """
 
 import hashlib
+import io
 import json
 import logging
+import os
 import threading
 import time
 from pathlib import Path
@@ -21,14 +23,37 @@ log = logging.getLogger("opt_copilot.retrieval")
 TMP = Path("/tmp/opt-copilot-index")
 
 
+class GcsCache:
+    """Embeddings shared by every instance: the first one to build them uploads them, so a cold
+    start downloads ~3 MB instead of re-embedding the corpus (~80 s of Vertex calls)."""
+
+    def __init__(self, project: str, location: str = "us-east1"):
+        from google.cloud import storage
+        self.client = storage.Client(project=project)
+        name = os.environ.get("INDEX_BUCKET", f"{project}-opt-copilot-index")
+        self.bucket = self.client.lookup_bucket(name) or self.client.create_bucket(name, location=location)
+
+    def get(self, key: str) -> np.ndarray | None:
+        blob = self.bucket.blob(f"embeddings/{key}.npy")
+        if not blob.exists():
+            return None
+        return np.load(io.BytesIO(blob.download_as_bytes()))
+
+    def put(self, key: str, emb: np.ndarray) -> None:
+        buf = io.BytesIO()
+        np.save(buf, emb)
+        self.bucket.blob(f"embeddings/{key}.npy").upload_from_string(buf.getvalue())
+
+
 class RetrievalService:
-    def __init__(self, embed_fn=None):
+    def __init__(self, embed_fn=None, cache_factory=None):
         self.index = HybridIndex.load(embedder=None) if CORPUS.exists() else HybridIndex([])
         self.index.embeddings = None
         self._embed_fn = embed_fn
         self.dense_state = "off"
         self.dense_error: str | None = None
         self.dense_seconds: float | None = None
+        self._cache_factory = cache_factory
 
     @property
     def fingerprint(self) -> str:
@@ -55,11 +80,36 @@ class RetrievalService:
         else:
             self._build()
 
-    def _build(self) -> None:
-        self.dense_state = "building"
-        t0 = time.time()
+    def _cache(self):
+        if self._cache_factory is None:
+            return None
         try:
+            return self._cache_factory()
+        except Exception as e:  # noqa: BLE001 - no bucket: build locally every start
+            log.warning("embedding cache unavailable: %s", e)
+            self.dense_error = f"cache: {type(e).__name__}: {str(e)[:200]}"
+            return None
+
+    def _build(self) -> None:
+        self.dense_state = "loading"
+        t0 = time.time()
+        cache = self._cache()
+        key = f"{self.fingerprint}-{os.environ.get('EMBED_MODEL', 'default').replace('/', '_')}"
+        try:
+            if cache is not None:
+                emb = cache.get(key)
+                if emb is not None and len(emb) == len(self.index.chunks):
+                    self._activate(emb)
+                    self.dense_state = "ready (shared cache)"
+                    self.dense_seconds = round(time.time() - t0, 1)
+                    return
+            self.dense_state = "building"
             emb = self._embed_fn([c["text"] for c in self.index.chunks])
+            if cache is not None:
+                try:
+                    cache.put(key, emb)
+                except Exception as e:  # noqa: BLE001
+                    log.warning("could not upload embeddings: %s", e)
             TMP.mkdir(parents=True, exist_ok=True)
             np.save(TMP / "embeddings.npy", emb)
             (TMP / "ids.json").write_text(json.dumps([c["id"] for c in self.index.chunks]))

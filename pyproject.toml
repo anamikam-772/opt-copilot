@@ -17,6 +17,7 @@ dependencies = [
     "litellm>=1.50",
     "google-auth>=2.63.3",
     "google-cloud-firestore>=2.34.2",
+    "google-cloud-storage>=3.17.3",
 ]
 
 [dependency-groups]
