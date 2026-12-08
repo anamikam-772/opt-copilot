@@ -35,6 +35,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;padding:20p
 .bubble p{margin:0 0 8px}.bubble p:last-child{margin:0}
 .bubble ul{margin:4px 0 8px 18px;padding:0}
 sup.cite{font-size:11px;font-weight:600;color:var(--accent);cursor:pointer;padding:0 1px}
+sup.cite+sup.cite::before{content:",";color:var(--muted)}
 .sources{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .src{display:inline-flex;align-items:center;gap:6px;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--ink);text-decoration:none;background:#fff}
 .src b{font-weight:600}
@@ -189,6 +190,7 @@ function traceText(r){
   const t=r.trace||{}; const L=[];
   L.push(`ROUTER → ${(t.route?.intents||[]).join(", ")}  (${t.route?.reason||""})`);
   if(t.route?.question) L.push(`  question: ${t.route.question}`);
+  for(const q of t.route?.search_queries||[]) L.push(`  search: ${q}`);
   if(t.retrieval?.length){
     L.push(`\nRETRIEVAL (hybrid: BM25 + embeddings [${t.dense}], fused with RRF) → RERANK (keep score ≥ 2)`);
     for(const s of t.retrieval) L.push(`  ${t.kept.includes(s.sid)?"✓":" "} ${s.sid.padEnd(3)} rerank=${s.rerank_score??"-"} bm25#=${s.bm25_rank??"-"} dense#=${s.dense_rank??"-"}  [${s.status}] ${s.section}`);
