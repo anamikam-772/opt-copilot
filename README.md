@@ -9,9 +9,7 @@ you see it.
 
 **Live:** https://opt-copilot-798912754162.us-east1.run.app
 
-**Team:** Anamika Mishra (akm2259) and Ketaki Dabade (kvd2112). New work, not built on Project 1 or 2.
-
-**Team:** Anamika Mishra (akm2259) · Ketaki Dabade (kvd2112)
+**Team:** Anamika Mishra (akm2259) and Ketaki Dabade (kvd2112)
 
 <!-- Why I built this: write your own story here (it should be yours, not generated). -->
 
