@@ -10,6 +10,8 @@ checking each answer before you see it.
 
 **Team:** Anamika Mishra (akm2259) and Ketaki Dabade (kvd2112)
 
+**Design doc:** [DESIGN.md](DESIGN.md)
+
 ## Why we built this
 
 We're both international students graduating this December. The day our EAD card starts,
@@ -20,8 +22,6 @@ with a fixed admission period from September 15, 2026, and on October 8, 2026 DH
 $70,000 fee for a first OPT recommendation, a proposal, not a rule, that group chats were already
 treating as law. We built OPT Copilot so the count is done by code from dates we confirm, and every
 rule answer comes from the official text with its legal status attached.
-
-<!-- Edit this section in your own words before submitting. -->
 
 ## Who it's for
 
